@@ -125,6 +125,46 @@
       margin-top: 12px
     }
 
+    #countMessage {
+      width: min(92vw, 680px);
+      min-height: 58px;
+      margin: 22px auto 0;
+      padding: 14px 18px;
+      border: 1px solid #42cfff88;
+      border-radius: 16px;
+      background: linear-gradient(110deg, #08274be8, #111b42e8);
+      color: #e8f8ff;
+      font: 700 clamp(13px, 2.7vw, 19px) Poppins, sans-serif;
+      letter-spacing: .4px;
+      line-height: 1.55;
+      text-shadow: 0 0 14px #00bfff55;
+      box-shadow: 0 0 28px #007bff33;
+      animation: messageGlow 2s ease-in-out infinite alternate
+    }
+
+    @keyframes messageGlow {
+      to {
+        border-color: #ffe78a99;
+        box-shadow: 0 0 34px #00cfff55, inset 0 0 20px #00bfff18
+      }
+    }
+
+    #countMessage.pop {
+      animation: messagePop .38s ease-out
+    }
+
+    @keyframes messagePop {
+      0% {
+        opacity: .25;
+        transform: translateY(9px) scale(.97)
+      }
+
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1)
+      }
+    }
+
     #posterArea {
       display: none;
       margin: 24px auto 0;
@@ -828,6 +868,7 @@
     <section id="countdownStage" aria-live="polite">
       <div id="countNumber">10</div>
       <div id="countLabel">GET READY FOR THE REVEAL</div>
+      <div id="countMessage" aria-live="polite">Something powerful is about to begin...</div>
     </section>
 
     <section id="festival">
@@ -929,8 +970,20 @@
     const revealSfx = $('revealSfx');
     const ticking = $('tickingSfx');
 
-    // Approximate cue positions for the spoken 10-to-1 recording.
-    const spokenCueTimes = [0.05, 1.10, 2.20, 3.30, 4.45, 5.50, 6.70, 7.70, 8.75, 9.85];
+    // Cue positions matched to the supplied spoken countdown, including the spoken ZERO.
+    // The final zero is heard near 11 seconds; the recording has a short audio tail after it.
+    const spokenCueTimes = [0.05, 1.10, 2.20, 3.30, 4.45, 5.50, 6.70, 7.70, 8.75, 9.85, 11.05];
+    const suspenseLines = {
+      en: ['Something powerful is about to begin...', 'A generation is ready to rise.', 'Hearts are awakening...', 'Let every distraction fade away.', 'Prepare your heart for a fresh move of God.', 'A new fire. A new beginning.', 'Revival begins within us.', 'AWAKEN • REPENT • REVIVE • RESTORE', 'The moment is almost here...', 'Get ready. This is your moment!', 'THE WAIT IS OVER!'],
+      te: ['ఏదో గొప్ప కార్యం ప్రారంభం కాబోతోంది...', 'ఒక తరం మేల్కొనడానికి సిద్ధంగా ఉంది.', 'హృదయాలు మేల్కొంటున్నాయి...', 'ప్రతి ఆటంకాన్ని పక్కన పెట్టండి.', 'దేవుని నూతన కార్యం కోసం హృదయాన్ని సిద్ధం చేసుకోండి.', 'కొత్త అగ్ని. కొత్త ఆరంభం.', 'పునరుజ్జీవం మన హృదయంలోనే ప్రారంభమవుతుంది.', 'మేల్కొను • పశ్చాత్తాపపడు • పునరుజ్జీవించు • పునరుద్ధరించు', 'ఆ క్షణం సమీపిస్తోంది...', 'సిద్ధంగా ఉండండి. ఇది మీ సమయం!', 'నిరీక్షణ ముగిసింది!']
+    };
+    function updateCountdownMessage(index) {
+      const el = $('countMessage');
+      if (!el) return;
+      const lang = document.body.dataset.language === 'te' ? 'te' : 'en';
+      el.textContent = suspenseLines[lang][index] || suspenseLines.en[index];
+      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    }
     let shownCue = -1;
 
     function stopTicking() {
@@ -990,11 +1043,10 @@
       if (revealSequenceStarted || revealed) return;
       revealSequenceStarted = true;
 
-      // Show 0 after the spoken 10-to-1 countdown finishes.
+      // Keep the spoken ZERO on screen briefly before the reveal sound.
       $('countNumber').textContent = '0';
-
-      // Keep 0 clearly visible before the cinematic reveal sound begins.
-      await new Promise(resolve => setTimeout(resolve, 1200));
+      updateCountdownMessage(10);
+      await new Promise(resolve => setTimeout(resolve, 450));
       revealSfx.currentTime = 0;
       try {
         // Wait until the browser confirms the second audio has started.
@@ -1014,6 +1066,7 @@
       $('startArea').style.display = 'none';
       $('countdownStage').style.display = 'block';
       $('countNumber').textContent = '10';
+      updateCountdownMessage(0);
       shownCue = 0;
 
       try {
@@ -1038,13 +1091,18 @@
         if (cue >= 0 && cue !== shownCue) {
           shownCue = cue;
           $('countNumber').textContent = String(10 - cue);
+          updateCountdownMessage(cue);
         }
       };
 
       const syncLoop = setInterval(syncNumbers, 35);
       voice.addEventListener('ended', () => {
         clearInterval(syncLoop);
-        $('countNumber').textContent = '0';
+        if (shownCue < 10) {
+          shownCue = 10;
+          $('countNumber').textContent = '0';
+          updateCountdownMessage(10);
+        }
         playRevealSoundThenShowBanner();
       }, { once: true });
 
